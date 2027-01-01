@@ -42,7 +42,6 @@ typedef struct {
     char      *desc;      /* brief description of command */
 } command_t;
 
-
 struct options options;
 
 /* declarations for functions used to process commands */
