@@ -551,16 +551,16 @@ int mlelr (dataset_t *ds, model *mod)
                "===================================\n");
     /* std errs and tests are only calculated if the model converged */
     if (convergence)
-        printout("%20s%4s%12s%10s%12s%12s\n",
+        printout("%20s%4s%16s%10s%12s%12s\n",
             "Parameter", "DV", "ValueEst", "Std Err", "Wald Chisq", "Pr > Chisq");
     else {
         printout("Not converged: these are the values at the last iteration, not valid estimates.\n");
-        printout("%20s%4s%12s\n", "Parameter", "DV", "ValueEst");
+        printout("%20s%4s%16s\n", "Parameter", "DV", "ValueEst");
     }
 
     for (i = 0; i < K; i++) {
         for (j = 0; j < (J - 1); j++) {
-            printout("%20s%4d%12.8f", Xlabels[i], j, beta[j*K+i]);
+            printout("%20s%4d%16.8f", Xlabels[i], j, beta[j*K+i]);
             if (convergence)
                 printout("%10.4f%12.4f%12.4f",
                     stderrs[j*K+i],
