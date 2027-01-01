@@ -177,7 +177,7 @@ mlelr has a github dating from 2014 and there's an issue filed there exactly abo
 
 The three tests:
 1) Alligators. This is quite easy. Convergence happens quickly
-3) ucla - also easy enough, converges slightly slower, but no hassle.
+3) ucla - also easy enough, converges in 6 iterations (alligators takes 7), no hassle.
 2) ingots - converges in 8 iterations. heat is significant (p = 0.0005), soak is not (p = 0.86).
 Test 1: chi-square 11.64, df 2, p = 0.003.
 MAX_ITER is back to the default 30. The modified dataset (ingots2) had r as the number of events, which is why
