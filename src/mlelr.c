@@ -646,7 +646,6 @@ static int newton_raphson (
         pi[i][j] = 1.0 / denom;
 
         /* increment log likelihood */
-        // printf("i is %i n[i] is %4.4f\n", i , n[i]); 
         loglike[0] += gsl_sf_lngamma(n[i] + 1);
         for (j = 0; j < J; j++) {
             loglike[0] = loglike[0] - gsl_sf_lngamma(Y[i][j] + 1) + Y[i][j] * log(pi[i][j]);
