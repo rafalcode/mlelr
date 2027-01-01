@@ -37,10 +37,10 @@ Copyright (C) 2015 Scott A. Czepiel
 static const int MAX_ITER = 30;
 static const double EPSILON = 1e-8;
 
+// func protos:
 static int cholesky(double **x, int order);
 static int backsub(double **x, int order);
 static int trimult(double **in, double **out, int order);
-
 static int newton_raphson (
     double **X,     /* design matrix, N rows by K cols */
     double **Y,     /* response matrix, N rows by J-1 cols */
@@ -60,15 +60,14 @@ int mlelr (dataset_t *ds, model *mod)
     int popchange;
     int lastpop;
     int xr, xc;
-    int xtabrows;
-    int xtabcols;
+    int xtabrows, xtabcols;
     double **xtab;
     int levels;
     double **freq;
     int *intcolidx;
     double tgt;
 
-    int     N;          /* number of populations (combinations of iv) */
+    int     N;          /* number of populations (combinations of iv) iv: indep vars? */
     int     *popindex;  /* array mapping rows in xtab to population number */
     double  M;          /* the total frequency count, M */
     int     J;          /* number of response functions, unique values for Y */
@@ -398,10 +397,27 @@ int mlelr (dataset_t *ds, model *mod)
         beta_inf[i] = 0;
     }
 
+    /* log likelihood of the intercept-only model.  No iteration needed: its
+       fitted probabilities are just the overall proportions of each Y level */
+    loglike0 = 0;
+    for (i = 0; i < N; i++) {
+        loglike0 += gsl_sf_lngamma(n[i] + 1);
+        for (j = 0; j < J; j++)
+            loglike0 -= gsl_sf_lngamma(Y[i][j] + 1);
+    }
+    for (j = 0; j < J; j++) {
+        tgt = 0;
+        for (i = 0; i < N; i++)
+            tgt += Y[i][j];
+        if (tgt > 0)
+            loglike0 += tgt * log(tgt / M);
+    }
+
     iter = 0;
     convergence = 0;
 
     /* main N-R loop */
+    // while we have not reach MAX_ITER and convergence is still zero.
     while (iter < MAX_ITER && !convergence) {
 
         /* save betas from previous iteration */
@@ -411,7 +427,10 @@ int mlelr (dataset_t *ds, model *mod)
 
         /* run an iteration, exit if failure */
         nrret = newton_raphson(X, Y, n, J, N, K, beta0, beta, xtwx, loglike, deviance);
-        if(!nrret) printf("This line in here to at least use the return val from NewtonRaph (%i), if not zero, then it did not complete properly\n", nrret);
+        if(!nrret)
+            printf("This line insert to read return value from NewtonRaph which came out as %i.\n", nrret);
+        else 
+            printf("NewtonRaph() did not return zero, but %i instead. This means it did not complete properly.\n", nrret);
 
         /* NOTE:  Backtracking code would go here, not currently implemented */
 
@@ -419,18 +438,15 @@ int mlelr (dataset_t *ds, model *mod)
         convergence = 1;
         for (i = 0; i < (K * (J - 1)); i++) {
             if (fabs(beta[i] - beta0[i]) > EPSILON * fabs(beta0[i])) {
+                // without examining too much, the above would seem to say something is still over a certain value.
                 convergence = 0;
                 break;
             }
         }
 
-        /* if this is the first iteration, record the initial LL */
-        if (iter == 0)
-            loglike0 = loglike[0];
-
         printlog(VERBOSE, "Iter: %d, LL: %f, Deviance: %f, Convergence: %d\n", iter, loglike[0], deviance[0], convergence);
 
-        iter++;
+        iter++; // incrementing the iter var within the while loop.
     }
 
     /* significance tests */
@@ -438,8 +454,13 @@ int mlelr (dataset_t *ds, model *mod)
 
         /* test vs intercept-only model */
         chi1 = 2 * (loglike[0] - loglike0);
-        df1 = (K * (J-1)) - J - 1;
-        chitest1 = 1.0 - gsl_cdf_chisq_P(chi1, df1);
+        df1 = (K - 1) * (J - 1);
+        printf("K: %i, J: %i\n", K, J); 
+        printf("logl_0: %4.6f logli: %4.6f chi1: %4.6f df1=%4.6f\n", loglike[0], loglike0, chi1, df1); 
+        if(df1)
+            chitest1 = 1.0 - gsl_cdf_chisq_P(chi1, df1);
+        else
+            chitest1 = 1.0; /* no predictors, so nothing to test */
 
         /* test vs saturated model */
         chi2 = deviance[0];
@@ -508,8 +529,8 @@ int mlelr (dataset_t *ds, model *mod)
         printout("\nModel Fit Results\n%s",
                    "==================\n");
         printout("Test 1:  Fitted model vs. intercept-only model\n");
-        printout("Initial log likelihood: %f\n", loglike0);
-        printout("Final log likelihood:   %f\n", loglike[0]);
+        printout("Intercept-only log likelihood: %f\n", loglike0);
+        printout("Final log likelihood:          %f\n", loglike[0]);
         printout("Chisq value: %10.4f, df: %5.0f, Pr(ChiSq): %8.4f\n\n", chi1, df1, chitest1);
         printout("Test 2:  Fitted model vs. saturated model\n");
         printout("Deviance: %f\n", deviance[0]);
@@ -590,19 +611,15 @@ static int newton_raphson (
         for (j = 0; j < (K * (J - 1)); j++)
             H[i][j] = 0;
     }
-
     loglike[0] = 0;
     deviance[0] = 0;
-
 
     /* main loop for each row (population) in the design matrix */
     for (i = 0; i < N; i++) {
 
         /* matrix multiplication of one row of X * Beta */
-
         denom = 1.0;
         jj = 0;
-
         for (j = 0; j < J - 1; j++) {
             sum1 = 0;
             for (k = 0; k < K; k++)
@@ -619,6 +636,7 @@ static int newton_raphson (
         pi[i][j] = 1.0 / denom;
 
         /* increment log likelihood */
+        // printf("i is %i n[i] is %4.4f\n", i , n[i]); 
         loglike[0] += gsl_sf_lngamma(n[i] + 1);
         for (j = 0; j < J; j++) {
             loglike[0] = loglike[0] - gsl_sf_lngamma(Y[i][j] + 1) + Y[i][j] * log(pi[i][j]);
@@ -650,7 +668,6 @@ static int newton_raphson (
                 /* increment the current pop's contribution to the 2nd derivative */
 
                 /* jprime = j (see Eq. 37) */
-
                 kk = jj - 1;
                 for (kprime = k; kprime < K; kprime++) {
                     kk += 1;
@@ -659,7 +676,6 @@ static int newton_raphson (
                 }
 
                 /* jprime != j (see Eq. 37) */
-
                 for (jprime = j + 1; jprime < J - 1; jprime++) {
                     w2 = -n[i] * pi[i][j] * pi[i][jprime];
                     for (kprime = 0; kprime < K; kprime++) {
@@ -711,9 +727,8 @@ static int newton_raphson (
 
 static int cholesky(double **x, int order)
 {
-    int i, j, k;
+    int i, j, k, ret=0;
     double sum;
-    int ret = 0;
 
     for (i = 0; i < order; i++) {
         sum = 0;
@@ -731,7 +746,6 @@ static int cholesky(double **x, int order)
             x[i][j] = (x[i][j] - sum) / x[i][i];
         }
     }
-
     return ret;
 }
 
