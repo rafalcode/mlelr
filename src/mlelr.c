@@ -456,8 +456,6 @@ int mlelr (dataset_t *ds, model *mod)
         /* test vs intercept-only model */
         chi1 = 2 * (loglike[0] - loglike0);
         df1 = (K - 1) * (J - 1);
-        printf("K: %i, J: %i\n", K, J); 
-        printf("logl_0: %4.6f logli: %4.6f chi1: %4.6f df1=%4.6f\n", loglike[0], loglike0, chi1, df1); 
         if(df1)
             chitest1 = 1.0 - gsl_cdf_chisq_P(chi1, df1);
         else
