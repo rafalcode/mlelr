@@ -597,13 +597,11 @@ static int newton_raphson (
     double  *numer;
 
     double   devtmp;
-    int      ret;
     int i, j, k, jj, kk, jprime, kprime;
     /* end local variable declarations */
 
 
     /* setup and memory allocation */
-    ret = -1;
 
     pi = (double **) emalloc(N * sizeof(double *));
     for (i = 0; i < N; i++) {
