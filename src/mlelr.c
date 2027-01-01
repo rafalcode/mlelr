@@ -90,7 +90,7 @@ int mlelr (dataset_t *ds, model *mod)
 
     int iter;
     int convergence;
-    int nrret;
+    int nrret = 0;
     double chi1, chi2, df1, df2, chitest1, chitest2;
 
     printlog(VERBOSE, "Entering mlelr.\n");
@@ -427,10 +427,11 @@ int mlelr (dataset_t *ds, model *mod)
 
         /* run an iteration, exit if failure */
         nrret = newton_raphson(X, Y, n, J, N, K, beta0, beta, xtwx, loglike, deviance);
-        if(!nrret)
-            printf("This line insert to read return value from NewtonRaph which came out as %i.\n", nrret);
-        else 
-            printf("NewtonRaph() did not return zero, but %i instead. This means it did not complete properly.\n", nrret);
+        if (nrret) {
+            /* beta was not updated, so the convergence test below would
+               wrongly pass: leave convergence at 0 and stop here */
+            break;
+        }
 
         /* NOTE:  Backtracking code would go here, not currently implemented */
 
@@ -524,6 +525,14 @@ int mlelr (dataset_t *ds, model *mod)
         printout("YES\n");
     else
         printout("NO\n");
+
+    /* no usable estimates if an iteration failed, so stop here */
+    if (nrret) {
+        printout("\nNewton-Raphson failed on iteration %d (error %d): %s\n", iter + 1, nrret,
+                 "the information matrix could not be inverted.");
+        printout("Check for redundant (collinear) variables, or a variable that perfectly predicts the outcome.\n");
+        return nrret;
+    }
 
     if (convergence == 1) {
         printout("\nModel Fit Results\n%s",
